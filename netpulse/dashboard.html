@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NetPulse</title>
+<style>
+/* Classic desktop controls: raised frames, inset fields, and a dark network graph. */
+:root {
+  color-scheme: light;
+  --desktop: #008080; --bg: #c0c0c0; --panel: #c0c0c0;
+  --paper: #fff; --ink: #000; --muted: #444; --line: #a0a0a0;
+  --soft: #d4d0c8; --hi: #fff; --shade: #808080; --edge: #000;
+  --accent: #000080; --green: #9b1600; --title: #000080; --select: #000080;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --desktop: #003b3b; --bg: #3c3c3c; --panel: #3c3c3c;
+  --paper: #242424; --ink: #f3f3ed; --muted: #c5c5bc; --line: #555;
+  --soft: #494949; --hi: #737373; --shade: #202020; --edge: #090909;
+  --accent: #93c4ff; --green: #ffa792; --title: #000080; --select: #001b75;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    color-scheme: dark;
+    --desktop: #003b3b; --bg: #3c3c3c; --panel: #3c3c3c;
+    --paper: #242424; --ink: #f3f3ed; --muted: #c5c5bc; --line: #555;
+    --soft: #494949; --hi: #737373; --shade: #202020; --edge: #090909;
+    --accent: #93c4ff; --green: #ffa792; --title: #000080; --select: #001b75;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desktop); color: var(--ink); font: 13px/1.35 Tahoma, "MS Sans Serif", "Liberation Sans", Arial, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button, select, summary { cursor: pointer; }
+button, .app-menu > summary, .menu-button {
+  border: 2px solid; border-color: var(--hi) var(--edge) var(--edge) var(--hi);
+  box-shadow: inset -1px -1px var(--shade); border-radius: 0;
+  background: var(--panel); color: var(--ink); padding: 5px 12px; min-height: 28px;
+}
+button:hover { background: var(--soft); }
+button:active { border-color: var(--edge) var(--hi) var(--hi) var(--edge); box-shadow: inset 1px 1px var(--shade); }
+button:disabled { cursor: default; color: var(--shade); text-shadow: 1px 1px var(--hi); }
+button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 1px dotted var(--ink); outline-offset: -5px; }
+input, select { border: 2px solid; border-color: var(--shade) var(--hi) var(--hi) var(--shade); border-radius: 0; background: var(--paper); padding: 4px 7px; min-height: 28px; }
+input::placeholder { color: var(--muted); }
+.primary { font-weight: bold; }
+.small { font-size: 12px; padding: 3px 8px; min-height: 24px; }
+.quiet { padding: 3px 9px; }
+.shell { min-height: 100vh; margin: 0 auto; max-width: none; padding: 3px; background: var(--bg); border: 2px solid; border-color: var(--hi) var(--edge) var(--edge) var(--hi); }
+.titlebar { position: sticky; top: 0; z-index: 50; height: 29px; display: flex; align-items: center; gap: 7px; padding: 2px 3px 2px 5px; background: var(--title); color: #fff; user-select: none; }
+.titlebar strong { font-size: 15px; letter-spacing: .1px; flex: 1; }
+.title-icon { width: 22px; height: 22px; image-rendering: pixelated; }
+.window-buttons { display: flex; gap: 3px; }
+.window-buttons button { min-height: 21px; height: 22px; width: 24px; padding: 0; line-height: 15px; color: #000; background: #c0c0c0; border-color: #fff #000 #000 #fff; box-shadow: inset -1px -1px #808080; font: bold 16px/16px Arial, sans-serif; }
+.menubar { min-height: 34px; display: flex; align-items: center; gap: 2px; padding: 3px 5px; border-bottom: 1px solid var(--shade); box-shadow: 0 1px var(--hi); }
+.menubar > .menu-button, .app-menu > summary { border-color: transparent; box-shadow: none; background: transparent; padding: 3px 9px; min-height: 25px; list-style: none; }
+.menubar > .menu-button:hover, .app-menu > summary:hover, .app-menu[open] > summary { border-color: var(--hi) var(--shade) var(--shade) var(--hi); background: var(--panel); }
+.app-menu > summary::-webkit-details-marker { display: none; }
+.menu-spacer { flex: 1; }
+.theme-label { font-size: 12px; margin-right: 5px; }
+.theme { max-width: 135px; min-height: 25px; padding: 2px 3px; font-size: 12px; }
+.app-menu { position: relative; }
+.menu-panel { position: absolute; top: 27px; left: 0; z-index: 30; width: 230px; padding: 3px; background: var(--panel); border: 2px solid; border-color: var(--hi) var(--edge) var(--edge) var(--hi); box-shadow: 2px 2px #0006; }
+.menu-panel button { display: block; border: 0; box-shadow: none; width: 100%; text-align: left; background: transparent; min-height: 29px; padding: 5px 14px; }
+.menu-panel button:hover { background: var(--select); color: #fff; }
+.menu-panel hr { margin: 4px 2px; border: 0; border-top: 1px solid var(--shade); border-bottom: 1px solid var(--hi); }
+nav { display: flex; gap: 3px; margin: 10px 8px 0; padding: 0 3px; border-bottom: 1px solid var(--hi); }
+nav button { position: relative; top: 1px; padding: 7px 18px; min-height: 36px; border-bottom-color: var(--shade); }
+nav button[aria-selected=true] { z-index: 1; top: 0; margin-bottom: -1px; background: var(--panel); border-bottom-color: var(--panel); box-shadow: inset -1px 0 var(--shade); font-weight: bold; }
+nav button:hover { background: var(--soft); }
+.tab-icon { margin-right: 6px; font-size: 16px; }
+main { margin: 0 8px; padding: 11px 10px; border: 1px solid; border-color: var(--hi) var(--shade) var(--shade) var(--hi); }
+h1 { font-size: 17px; font-weight: bold; margin: 0 0 4px; line-height: 1.25; }
+h2 { font-size: 13px; font-weight: bold; margin: 0; }
+p { margin: 0; color: var(--muted); }
+.heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 11px; }
+.heading p, .subtitle { font-size: 12px; color: var(--muted); }
+.row, .period-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 12px; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 9px; }
+.card { background: var(--panel); border-radius: 0; border: 2px solid; border-color: var(--shade) var(--hi) var(--hi) var(--shade); box-shadow: inset 1px 1px var(--edge); }
+.metric { padding: 13px 15px 11px; min-width: 0; position: relative; }
+.eyebrow { font-size: 14px; margin-bottom: 3px; color: var(--ink); }
+.value { font: bold 34px/1.2 "Liberation Mono", "Courier New", monospace; letter-spacing: -1px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+.detail { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.totals-detail { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.download { color: var(--accent); }
+.upload { color: var(--green); }
+.metric .download, .metric .upload { color: var(--ink); }
+.reading-guide { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 15px; font-size: 11px; color: var(--muted); margin: 0 0 10px; }
+.reading-guide strong { color: var(--ink); }
+.table-card { overflow: hidden; }
+.table-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+.table-toolbar .subtitle { font-size: 11px; margin-top: 2px; }
+.table-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.table-controls select, .table-controls input { font-size: 12px; }
+.table-controls select { max-width: 190px; }
+.table-controls input { width: 190px; }
+.scroll { overflow: auto; }
+.table-card > .scroll { max-height: 280px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--paper); text-align: left; font-size: 12px; }
+thead { position: sticky; top: 0; z-index: 3; }
+th { font-weight: normal; background: var(--panel); border: 1px solid; border-color: var(--hi) var(--shade) var(--shade) var(--hi); padding: 5px 9px; white-space: nowrap; }
+td { padding: 6px 9px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th:last-child, td:last-child { border-right: 0; }
+.right { text-align: right; }
+.usage-table { min-width: 760px; }
+.usage-table td:first-child { min-width: 190px; }
+.group-head th { font-size: 11px; font-weight: bold; padding-top: 4px; padding-bottom: 4px; }
+.usage-table .rate { font: bold 12px "Liberation Mono", "Courier New", monospace; white-space: nowrap; }
+.usage-table tbody tr:hover:not(.service) { background: var(--select); color: #fff; }
+.usage-table tbody tr:hover:not(.service) .app-name button, .usage-table tbody tr:hover:not(.service) .app-caption, .usage-table tbody tr:hover:not(.service) .rate { color: #fff; }
+.app-name { display: flex; align-items: center; }
+.app-name button { width: 100%; display: flex; align-items: center; gap: 7px; border: 0; background: transparent; box-shadow: none; padding: 0; min-height: 28px; text-align: left; color: inherit; }
+.app-text { min-width: 0; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; background: var(--soft); border: 1px solid; border-color: var(--hi) var(--shade) var(--shade) var(--hi); color: var(--accent); font: bold 10px "Liberation Mono", monospace; }
+.chevron { width: 8px; flex-shrink: 0; font-size: 12px; }
+.app-caption { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+.service td { background: var(--soft); }
+.usage-table .service td:first-child { padding-left: 39px; }
+.domain { display: block; font-size: 10px; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-explainer { padding: 5px 9px; font-size: 10px; color: var(--muted); border-top: 1px solid var(--shade); }
+.empty { text-align: center; padding: 25px 15px; color: var(--muted); }
+.empty strong { display: block; color: var(--ink); margin-bottom: 4px; }
+.notice { margin: 8px 10px; padding: 8px 11px; border: 1px solid var(--shade); background: var(--soft); font-size: 12px; }
+.notice strong { display: block; margin-bottom: 2px; }
+.vpn-note { margin: 8px 0; padding: 5px 8px; font-size: 10px; color: var(--muted); }
+.chart-disclosure { margin-top: 9px; }
+.chart-disclosure > summary { font-size: 12px; font-weight: bold; padding: 2px 0 5px; }
+.chart-card { padding: 9px; margin-top: 3px; background: #000; color: #bfffc7; border-color: var(--shade) var(--hi) var(--hi) var(--shade); }
+.card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 5px; }
+.chart-card h2 { color: #dcffe0; font-weight: normal; }
+.chart-card .subtitle { color: #78ae82; font-size: 10px; }
+.legend { display: flex; gap: 12px; font-size: 11px; color: #bfffc7; }
+.legend span::before { content: ''; display: inline-block; width: 13px; height: 3px; background: #00f000; margin: 0 5px 3px 0; }
+.legend span:last-child::before { background: #7fdfb0; }
+.plot { position: relative; height: 112px; background: #000; }
+.plot svg { width: 100%; height: 100%; overflow: visible; }
+#rxLine { stroke: #00f000; } #txLine { stroke: #7fdfb0; } #rxArea { fill: #00b020; opacity: .12; }
+.chart-labels { display: flex; justify-content: space-between; padding-top: 4px; font: 10px "Liberation Mono", "Courier New", monospace; }
+.chart-card .chart-labels { color: #8bc499; }
+.plot-caption { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; color: #8bc499; font-size: 12px; pointer-events: none; }
+.history-chart { display: flex; align-items: flex-end; gap: 4px; height: 130px; margin: 15px 0 8px; }
+.history-bar { flex: 1; min-width: 3px; background: #00c84a; border: 1px solid #8bf099; }
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.settings-card { padding: 14px; }
+.settings-card h2 { padding-bottom: 6px; border-bottom: 1px solid var(--shade); margin-bottom: 6px; }
+.settings-card p { margin-top: 7px; font-size: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-top: 13px; }
+.field label { font-size: 12px; }
+.check-label { display: flex; align-items: center; gap: 7px; margin-top: 15px; font-size: 12px; }
+.check-label input { min-height: 0; width: 15px; height: 15px; margin: 0; border-radius: 0; }
+.form-actions { margin-top: 12px; }
+.rule { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--shade); }
+.rule strong { font-size: 12px; }
+.note { margin-top: 9px; color: var(--muted); font-size: 11px; }
+.count { font-size: 11px; font-weight: normal; margin-left: 5px; color: var(--muted); }
+.action-strip { display: flex; gap: 8px; align-items: center; padding: 9px 10px; }
+.action-strip .status { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.dot { width: 10px; height: 10px; display: inline-block; border: 1px solid var(--edge); box-shadow: inset 1px 1px #ffffff80; background: #8a8a8a; }
+.status[data-state=capturing] .dot { background: #00df00; }
+.status[data-state=authorizing] .dot { background: #ffcf00; }
+.status[data-state=error] .dot { background: #e63535; }
+.footer { display: flex; align-items: center; gap: 4px; padding: 0 7px 5px; font-size: 10px; color: var(--muted); }
+.footer > span { border: 1px solid; border-color: var(--shade) var(--hi) var(--hi) var(--shade); padding: 3px 6px; }
+.footer > span:first-child { flex: 1; }
+.toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); max-width: 90vw; z-index: 40; padding: 10px 15px; background: var(--panel); color: var(--ink); border: 2px solid; border-color: var(--hi) var(--edge) var(--edge) var(--hi); box-shadow: 3px 3px #0007; font-size: 12px; }
+.help-dialog { max-width: 460px; padding: 3px; color: var(--ink); background: var(--panel); border: 2px solid; border-color: var(--hi) var(--edge) var(--edge) var(--hi); box-shadow: 4px 4px #0007; }
+.help-dialog::backdrop { background: #0005; }
+.help-dialog h2 { background: var(--title); color: #fff; padding: 4px 7px; }
+.help-dialog p { padding: 8px 12px 0; }
+.help-dialog button { display: block; margin: 14px auto 10px; min-width: 80px; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+@media(max-width: 950px) {
+  .heading { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .value { font-size: 28px; } .metric { padding: 10px; }
+  .table-controls input { width: 160px; }
+}
+@media(max-width: 800px) {
+  main { padding: 9px 6px; margin: 0 4px; }
+  nav { margin-left: 4px; margin-right: 4px; } nav button { padding: 6px 10px; }
+  .usage-table { min-width: 0; } .usage-table td:first-child { min-width: 135px; max-width: 155px; }
+  .usage-table td, .usage-table th { padding: 5px 6px; } .usage-table th { white-space: normal; font-size: 10px; }
+  .usage-table .rate { font-size: 11px; } .avatar { display: none; }
+  .table-toolbar { align-items: flex-start; } .settings-grid { grid-template-columns: 1fr; }
+  .detail { font-size: 10px; } .value { font-size: 25px; }
+  .action-strip { flex-wrap: wrap; padding: 7px; } .action-strip .status { min-width: 150px; }
+  .footer { flex-wrap: wrap; }
+}
+@media(max-width: 600px) {
+  .titlebar strong { font-size: 12px; } .theme-label { display: none; }
+  .menubar { flex-wrap: wrap; } .metrics { grid-template-columns: 1fr; }
+  nav { overflow-x: auto; } nav button { white-space: nowrap; }
+  .card-heading, .reading-guide { flex-direction: column; }
+  .legend { flex-wrap: wrap; } .action-strip .status { flex-basis: 100%; }
+  .usage-table { min-width: 570px; }
+}
+
+/* Win95 shell details: etched edges, square focus rectangles, and selected rows. */
+.icon-defs { position:absolute; width:0; height:0; overflow:hidden; }
+.tab-icon, .metric-icon, .avatar { shape-rendering:crispEdges; image-rendering:pixelated; }
+.tab-icon { width:20px; height:20px; margin-right:7px; vertical-align:middle; }
+nav button { display:inline-flex; align-items:center; }
+.metric { display:grid; grid-template-columns:35px minmax(0,1fr); column-gap:11px; align-content:center; }
+.metric-icon { grid-column:1; grid-row:1 / span 3; align-self:center; width:35px; height:35px; }
+.metric .eyebrow, .metric .value, .metric .detail { grid-column:2; }
+.avatar { width:22px; height:22px; display:inline-block; flex-shrink:0; border:0; background:transparent; }
+button, select { user-select:none; }
+.usage-table tbody tr:hover:not(.service) { background:var(--paper); color:var(--ink); }
+.usage-table tbody tr:hover:not(.service) .app-name button { color:var(--ink); }
+.usage-table tbody tr:hover:not(.service) .app-caption { color:var(--muted); }
+.usage-table tbody tr:hover:not(.service) .download { color:var(--accent); }
+.usage-table tbody tr:hover:not(.service) .upload { color:var(--green); }
+.usage-table tbody tr.selected:not(.service), .usage-table tbody tr.selected:hover:not(.service) { background:var(--select); color:#fff; }
+.usage-table tbody tr.selected .app-name button, .usage-table tbody tr.selected .app-caption, .usage-table tbody tr.selected .rate { color:#fff !important; }
+.app-name button:focus-visible { outline:1px dotted currentColor; outline-offset:2px; }
+.usage-table td, .usage-table th { border-right:1px solid var(--line); }
+.usage-table td:last-child, .usage-table th:last-child { border-right:0; }
+.usage-table th { box-shadow:inset 1px 1px var(--hi), inset -1px -1px var(--shade); }
+.scroll { scrollbar-color:var(--panel) var(--soft); }
+::-webkit-scrollbar { width:16px; height:16px; }
+::-webkit-scrollbar-track { background:repeating-conic-gradient(var(--hi) 0 25%,var(--panel) 0 50%) 0 0/2px 2px; }
+::-webkit-scrollbar-thumb { background:var(--panel); border:2px solid; border-color:var(--hi) var(--edge) var(--edge) var(--hi); box-shadow:inset -1px -1px var(--shade); }
+::-webkit-scrollbar-corner { background:var(--panel); }
+.menubar u { text-underline-offset:2px; }
+.action-strip button:focus { outline:1px dotted var(--ink); outline-offset:-5px; }
+@media(max-width:950px){.metric{grid-template-columns:27px minmax(0,1fr);column-gap:8px}.metric-icon{width:27px;height:27px}.value{font-size:25px}}
+@media(max-width:800px){.metric{grid-template-columns:22px minmax(0,1fr);column-gap:6px}.metric-icon{width:22px;height:22px}.value{font-size:22px}.eyebrow{font-size:12px}.avatar{display:none}}
+</style>
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="pixel-monitor" viewBox="0 0 20 20"><path fill="#000" d="M1 1h18v13H1zM7 14h6v3h4v2H3v-2h4z"/><path fill="#fff" d="M2 2h16v10H2z"/><path fill="#000080" d="M3 3h14v8H3z"/><path fill="#00c8ff" d="M4 4h12v6H4z"/><path fill="#c0c0c0" d="M4 17h12v1H4zM2 12h16v1H2z"/></symbol>
+<symbol id="pixel-usage" viewBox="0 0 20 20"><path fill="#000" d="M1 17h18v2H1zM2 11h5v6H2zM8 6h5v11H8zM14 1h5v16h-5z"/><path fill="#00d000" d="M3 12h3v5H3z"/><path fill="#ffdf00" d="M9 7h3v10H9z"/><path fill="#004dff" d="M15 2h3v15h-3z"/></symbol>
+<symbol id="pixel-connections" viewBox="0 0 20 20"><path fill="#000" d="M0 0h11v8H0zM9 11h11v8H9zM4 8h2v5h3v2H4z"/><path fill="#fff" d="M1 1h9v6H1zM10 12h9v6h-9z"/><path fill="#004bd0" d="M2 2h7v4H2zM11 13h7v4h-7z"/><path fill="#c0c0c0" d="M2 7h7v1H2zM11 18h7v1h-7z"/></symbol>
+<symbol id="pixel-history" viewBox="0 0 20 20"><path fill="#000" d="M3 0h13v18H3z"/><path fill="#fff" d="M4 1h11v16H4z"/><path fill="#808080" d="M6 3h7v1H6zM6 6h7v1H6zM6 9h4v1H6z"/><path fill="#000080" d="M11 9h7v2h2v7h-2v2h-7v-2H9v-7h2z"/><path fill="#8bdcff" d="M12 10h5v2h2v5h-2v2h-5v-2h-2v-5h2z"/><path fill="#000" d="M14 11h1v4h-3v-1h2z"/></symbol>
+<symbol id="pixel-settings" viewBox="0 0 20 20"><path fill="#000" d="M11 0h7v2h2v6h-2v2h-5L5 19H0v-5l9-8V2h2z"/><path fill="#c0c0c0" d="M12 1h3v5h4v2h-2v1h-5L3 18H1v-3l9-9V3h2z"/><path fill="#fff" d="M2 15l9-9v2l-8 8z"/><path fill="#ffdf00" d="M1 1h3l14 14v3h-3L1 4z"/><path fill="#000080" d="M11 12l2-2 6 6v3h-3z"/></symbol>
+<symbol id="pixel-download" viewBox="0 0 20 20"><path fill="#000" d="M6 0h8v9h6L10 20 0 9h6z"/><path fill="#00c800" d="M7 1h6v9h5l-8 8-8-8h5z"/><path fill="#80ff80" d="M7 1h2v10H4l6 6-8-7h5z"/></symbol>
+<symbol id="pixel-upload" viewBox="0 0 20 20"><path fill="#000" d="M10 0l10 11h-6v9H6v-9H0z"/><path fill="#e52b16" d="M10 2l8 8h-5v9H7v-9H2z"/><path fill="#ff9280" d="M10 2v2l-5 5H3zM7 10h2v9H7z"/></symbol>
+<symbol id="pixel-data" viewBox="0 0 20 20"><path fill="#000" d="M2 2h3V0h10v2h3v16h-3v2H5v-2H2z"/><path fill="#a6a27b" d="M3 3h14v14H3z"/><path fill="#fffbd4" d="M5 1h10v2h2v2H3V3h2zM3 8h14v2H3zM3 14h14v2H3z"/><path fill="#73704d" d="M13 5h4v3h-4zM13 10h4v4h-4zM13 16h3v2h-3z"/></symbol>
+</defs></svg>
+<div class="shell">
+<header class="titlebar">
+  <svg class="title-icon" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path fill="#000" d="M2 3h20v15H2zM9 18h6v3h4v2H5v-2h4z"/><path fill="#c0c0c0" d="M3 4h18v13H3z"/><path fill="#002040" d="M5 6h14v9H5z"/><path fill="#00e000" d="M6 11h3v3H6z"/><path fill="#ffff00" d="M10 9h3v5h-3z"/><path fill="#00bfff" d="M14 7h3v7h-3z"/></svg>
+  <strong>NetPulse — Network Monitor</strong>
+  <div class="window-buttons"><button id="windowMinimize" aria-label="Minimize window" title="Minimize">_</button><button id="windowMaximize" aria-label="Maximize or restore window" title="Maximize / Restore">□</button><button id="windowHide" aria-label="Close window to tray" title="Close to system tray">×</button></div>
+</header>
+<div class="menubar">
+  <details class="app-menu" id="appMenu"><summary aria-label="File menu"><u>F</u>ile</summary><div class="menu-panel"><button data-trigger="exportButton">Save usage report…</button><button data-trigger="captureButton">Pause / resume tracking</button><button data-trigger="backgroundButton">Run in background</button><hr><button data-trigger="quitButton">Quit NetPulse completely</button></div></details>
+  <details class="app-menu" id="viewMenu"><summary aria-label="View menu"><u>V</u>iew</summary><div class="menu-panel"><button data-tab-target="overview">Data usage</button><button data-tab-target="activity">Live connections</button><button data-tab-target="history">Daily history</button><button id="showChart">Live speed chart</button></div></details>
+  <button class="menu-button" data-tab-target="settings"><u>T</u>ools</button><button class="menu-button" id="helpButton"><u>H</u>elp</button>
+  <span class="menu-spacer"></span><label for="theme" class="theme-label">Appearance:</label><select id="theme" class="theme" aria-label="Appearance"><option value="system">System</option><option value="light">Classic gray</option><option value="dark">Classic dark</option></select>
+</div>
+<nav aria-label="Main navigation" role="tablist"><button role="tab" aria-selected="true" data-tab="overview" aria-controls="overview"><svg class="tab-icon" aria-hidden="true"><use href="#pixel-usage"/></svg>Data usage</button><button role="tab" aria-selected="false" data-tab="activity" aria-controls="activity"><svg class="tab-icon" aria-hidden="true"><use href="#pixel-connections"/></svg>Connections</button><button role="tab" aria-selected="false" data-tab="history" aria-controls="history"><svg class="tab-icon" aria-hidden="true"><use href="#pixel-history"/></svg>History</button><button role="tab" aria-selected="false" data-tab="settings" aria-controls="settings"><svg class="tab-icon" aria-hidden="true"><use href="#pixel-settings"/></svg>Settings</button></nav>
+<div id="notice" class="notice" role="alert" hidden></div>
+<main>
+<section id="overview" role="tabpanel">
+<div class="heading"><div><h1>Network activity</h1><p>Live speeds and recorded data usage for every application.</p></div><div class="row period-controls"><label for="period">Data totals for</label><select id="period" aria-label="Usage period"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option><option value="all">All time</option></select><button id="exportButton" title="Save the selected period as a CSV spreadsheet">Save report…</button></div></div>
+<div class="metrics">
+  <div class="card metric"><svg class="metric-icon" aria-hidden="true"><use href="#pixel-download"/></svg><div class="eyebrow download">Download speed</div><div class="value rate download" id="speed">—</div><div class="detail">Data coming into this laptop, per second</div></div>
+  <div class="card metric"><svg class="metric-icon" aria-hidden="true"><use href="#pixel-upload"/></svg><div class="eyebrow upload">Upload speed</div><div class="value rate upload" id="uploadSpeed">—</div><div class="detail">Data sent from this laptop, per second</div></div>
+  <div class="card metric"><svg class="metric-icon" aria-hidden="true"><use href="#pixel-data"/></svg><div class="eyebrow" id="usageLabel">Data used · Today</div><div class="value" id="total">—</div><div class="detail totals-detail"><span id="download">Downloaded —</span><span id="upload">Uploaded —</span></div></div>
+</div>
+<div class="reading-guide"><span id="speedStatus">Connecting to NetPulse…</span><span><strong>Speed</strong> = data per second · <strong>Usage</strong> = data added up over time</span></div>
+
+<div class="card table-card">
+  <div class="table-toolbar"><div><h2>Speed & data usage by app <span id="appCount" class="count"></span></h2><p class="subtitle">Click an app to see its websites and services.</p></div><div class="table-controls"><label class="sr-only" for="appSort">Sort apps</label><select id="appSort" aria-label="Sort apps"><option value="total">Most data used</option><option value="rx">Highest download speed</option><option value="tx">Highest upload speed</option></select><input id="search" type="search" placeholder="Search apps or services" aria-label="Search apps or services"></div></div>
+  <div class="scroll"><table class="usage-table"><thead><tr class="group-head"><th rowspan="2" scope="col">App / service</th><th colspan="2" scope="colgroup" class="right">Live speed · right now</th><th colspan="3" scope="colgroup" class="right" id="tablePeriod">Data used · Today</th></tr><tr><th scope="col" class="right download">↓ Download speed</th><th scope="col" class="right upload">↑ Upload speed</th><th scope="col" class="right">Downloaded</th><th scope="col" class="right">Uploaded</th><th scope="col" class="right">Total data</th></tr></thead><tbody id="apps"></tbody></table></div>
+  <div class="table-explainer">Speeds update every second, even when viewing older totals. 0 B/s means no data was observed for that app in the latest sample.</div>
+</div>
+<div id="vpnNotice" class="notice vpn-note" hidden><strong>A VPN may count the same data twice</strong>VPN traffic can appear under both the original app and the VPN. In Settings, pause tracking and choose the VPN connection to measure that connection only.</div>
+<details class="chart-disclosure" open><summary>Live network speed — last 60 seconds</summary><div class="card chart-card"><div class="card-heading"><div><h2>Download & upload speed over time</h2><p class="subtitle">Live speeds · last 60 seconds</p></div><div class="legend"><span>Download</span><span>Upload</span></div></div><div class="plot"><svg id="liveChart" viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label="Download and upload speed over the last 60 seconds"><defs><pattern id="networkGrid" width="40" height="25" patternUnits="userSpaceOnUse"><path d="M40 0H0V25" fill="none" stroke="#064d20" stroke-width="1"/></pattern></defs><rect width="1000" height="150" fill="url(#networkGrid)"/><path id="rxArea" fill="var(--accent)" opacity=".07"/><path id="rxLine" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><path id="txLine" fill="none" stroke="var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div id="chartEmpty" class="plot-caption">Waiting for live traffic</div></div><div class="chart-labels"><span>60 seconds ago</span><span id="chartScale">—</span><span>Now</span></div></div>
+</details>
+<p class="note" id="sessionDetail"></p>
+</section>
+<section id="activity" role="tabpanel" hidden><div class="heading"><div><h1>Apps connected right now</h1><p>Connections seen in the last 30 seconds. The amounts below belong to each connection.</p></div><span id="flowCount" class="status"></span></div><div class="card table-card scroll"><table><thead><tr><th>Application</th><th>Website / service</th><th>Connection details</th><th class="right">Downloaded</th><th class="right">Uploaded</th></tr></thead><tbody id="flows"></tbody></table></div><p class="note">Service names are best effort. Encrypted DNS, private hostnames, VPNs, and connections opened before capture may appear as an IP address.</p></section>
+<section id="history" role="tabpanel" hidden><div class="heading"><div><h1>Your daily data usage</h1><p>Saved downloads and uploads from the last 30 days. Only data recorded while tracking was running is included.</p></div><button id="refreshHistory">Refresh</button></div><div class="card chart-card"><h2>Daily usage</h2><div id="historyChart" class="history-chart" role="img" aria-label="Daily usage in the last 30 days"></div><div class="chart-labels"><span id="historyStart"></span><span>Today</span></div></div><div class="card table-card scroll"><table><thead><tr><th>Date</th><th>Top application</th><th class="right">Downloaded</th><th class="right">Uploaded</th><th class="right">Total</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+<section id="settings" role="tabpanel" hidden><div class="heading"><div><h1>Settings</h1><p>Choose how NetPulse tracks data and behaves when you open or close it.</p></div></div><div class="settings-grid"><div class="card settings-card"><h2>Tracking & background mode</h2><p>Starts when you open NetPulse. The X button hides the window in the tray and keeps capture running. Choose Quit NetPulse completely from the tray or File menu to stop and exit.</p><div class="field"><label for="interface">Connection to monitor</label><select id="interface"><option value="">All network connections</option></select></div><p id="interfaceHelp">Pause tracking before changing this. If you use a VPN, choosing its connection avoids counting both the app’s traffic and the VPN’s copy.</p><p class="note">Counts IP traffic including LAN transfers. Loopback traffic is excluded. Network headers and retransmissions are included, so totals can differ from file sizes or your provider’s bill.</p><label class="check-label"><input id="startInBackground" type="checkbox">Start in background when I launch NetPulse</label><p>The window starts hidden. Open the desktop shortcut again to show it. This does not start NetPulse at login.</p><h2 style="margin-top:26px">Your history stays here</h2><p>Saved locally on this computer. Quitting NetPulse saves history and stops collection. There is no cloud account or telemetry.</p></div><div class="card settings-card"><h2>Name a website or service</h2><p>For example, label example.com as “My workspace”. This affects new data; names in saved history stay the same.</p><form id="ruleForm"><div class="field"><label for="ruleDomain">Domain</label><input id="ruleDomain" placeholder="example.com" maxlength="253" required></div><div class="field"><label for="ruleName">Service name</label><input id="ruleName" placeholder="My workspace" maxlength="80" required></div><div class="form-actions"><button class="primary" type="submit">Save rule</button></div></form><div id="rules"></div></div></div></section>
+</main>
+<div class="action-strip"><span id="status" class="status" role="status"><i class="dot"></i><span>Connecting…</span></span><button id="captureButton" class="primary" disabled>Starting…</button><button id="backgroundButton">Run in background</button><button id="quitButton">Quit NetPulse completely</button></div>
+<footer class="footer"><span id="footerStatus">Connecting…</span><span>X closes to tray · Quit stops tracking</span></footer>
+</div><div id="toast" class="toast" role="status" hidden></div>
+<dialog id="helpDialog" class="help-dialog"><h2>NetPulse Help</h2><p><strong>Download speed</strong> is data arriving each second. <strong>Upload speed</strong> is data sent each second.</p><p><strong>Data used</strong> adds up downloads and uploads for your selected period. Click an application to see its services.</p><p><strong>X</strong> hides the window in the tray. Use <strong>Quit NetPulse completely</strong> to stop tracking and exit.</p><button id="closeHelp">OK</button></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1); history.replaceState(null, '', '/');
+let state=null, activeTab='overview', expanded=new Set(), samples=[], polling=false, actionPending=false, settingsLoaded=false, lastHistory=0, selectedApp=null;
+const fmt = (n=0) => { if(!Number.isFinite(n)) return '—'; const units=['B','KB','MB','GB','TB']; let i=0; while(n>=1024&&i<4){n/=1024;i++;} return `${n.toLocaleString(undefined,{maximumFractionDigits:i?1:0})} ${units[i]}`; };
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const appLabels = {'warp-svc':'Cloudflare WARP (VPN)','tailscaled':'Tailscale (VPN)','language_server':'Language server','codex':'Codex','avahi-daemon':'Local network discovery','systemd-timesyn':'System clock sync','NetworkManager':'Network connections','Unattributed':'App not identified','openssl':'OpenSSL'};
+const appName = name => appLabels[name] || name;
+function currentRates(app, service) {
+  const rates = state?.capture.app_rates?.[app];
+  return service === undefined ? rates || {} : rates?.services?.[service] || {};
+}
+function rateText(value=0) { return state?.capture.rates_available ? fmt(value)+'/s' : '—'; }
+function usageApps() {
+  if(!state)return [];
+  const apps = new Map(state.summary.apps.map(a=>[a.app,{...a,services:a.services.map(s=>({...s}))}]));
+  for(const [name,rates] of Object.entries(state.capture.app_rates || {})) {
+    if(!apps.has(name))apps.set(name,{app:name,rx_bytes:0,tx_bytes:0,total_bytes:0,services:[]});
+    const app=apps.get(name);
+    for(const service of Object.keys(rates.services || {})) {
+      if(!app.services.some(s=>s.service===service))app.services.push({service,domain:'',rx_bytes:0,tx_bytes:0,total_bytes:0});
+    }
+  }
+  return [...apps.values()];
+}
+function toast(message){ $('toast').textContent=message; $('toast').hidden=false; clearTimeout(toast.timer); toast.timer=setTimeout(()=>$('toast').hidden=true,4000); }
+async function api(path,body){ const response=await fetch(path,{headers:{'X-NetPulse-Token':token,'Content-Type':'application/json'},method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'}); const data=await response.json(); if(!response.ok)throw new Error(data.error||'Request failed');return data; }
+function applyTheme(theme){ if(theme==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;$('theme').value=theme; }
+function showNotice(title,message){$('notice').hidden=false;$('notice').innerHTML=`<strong>${esc(title)}</strong>${esc(message)}`;}
+function render() {
+  if(!state)return;
+  const c=state.capture,s=state.summary,live=c.status==='capturing';
+  const period=$('period').selectedOptions[0].textContent;
+  const restore=c.window_maximized;
+  $('windowMaximize').title=restore?'Restore':'Maximize';
+  $('windowMaximize').setAttribute('aria-label',restore?'Restore window':'Maximize window');
+  $('windowMaximize').innerHTML=restore?'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h7v7H8V5H4zM1 4h7v7H1z" fill="#c0c0c0" stroke="#000"/><path d="M4 2h7M1 5h7" stroke="#000"/></svg>':'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h10v10H1z" fill="none" stroke="#000"/><path d="M1 2h10" stroke="#000" stroke-width="2"/></svg>';
+  $('status').dataset.state=c.status;
+  $('status').lastElementChild.textContent=({capturing:'Tracking is on',authorizing:'Permission needed',stopping:'Stopping…',stopped:'Tracking paused',error:'Tracking unavailable'})[c.status]||c.status;
+  $('captureButton').textContent=live?'Pause tracking':c.status==='authorizing'?'Cancel':c.status==='stopping'?'Stopping…':'Start tracking';
+  $('captureButton').disabled=actionPending||c.status==='stopping';
+  $('notice').hidden=true;
+  if(c.status==='error')showNotice('Tracking couldn’t start',c.error||'Press Start tracking to try again.');
+  else if(c.status==='authorizing')showNotice('Allow network tracking','Approve the system permission dialog to start. You can still view saved usage if you cancel.');
+  else if(c.status==='stopped')showNotice('Tracking is paused','No new data is being recorded. Your previous usage is saved. Press Start tracking to continue.');
+  $('total').textContent=fmt(s.grand_total_bytes);
+  $('download').textContent='Downloaded '+fmt(s.grand_rx_bytes);
+  $('upload').textContent='Uploaded '+fmt(s.grand_tx_bytes);
+  $('usageLabel').textContent='Data used · '+period;
+  $('tablePeriod').textContent='Data used · '+period;
+  $('speed').textContent=c.rates_available?rateText(c.rx_rate):live?'Measuring…':'—';
+  $('uploadSpeed').textContent=c.rates_available?rateText(c.tx_rate):live?'Measuring…':'—';
+  $('speedStatus').textContent=c.rates_available?'Live speeds update every second':live?'Waiting for the next speed sample…':'Speeds are unavailable while tracking is stopped.';
+  $('sessionDetail').textContent=fmt(c.rx_bytes+c.tx_bytes)+' recorded since NetPulse opened at '+new Date(c.started_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'. Saved usage can include earlier sessions.';
+  $('footerStatus').textContent=live?'Tracking '+(c.settings.interface||'all network connections')+'.':c.status==='authorizing'?'Waiting for permission.':'Tracking is stopped.';
+  const vpnPresent=usageApps().some(a=>['warp-svc','tailscaled'].includes(a.app));
+  $('vpnNotice').hidden=!!c.settings.interface||!vpnPresent;
+  if(!settingsLoaded){applyTheme(c.settings.theme);$('startInBackground').checked=c.settings.start_in_background;settingsLoaded=true;}
+  const interfaces=['',...state.interfaces],signature=interfaces.join('|');
+  if($('interface').dataset.signature!==signature){$('interface').innerHTML=interfaces.map(name=>`<option value="${esc(name)}">${esc(name||'All network connections')}</option>`).join('');$('interface').dataset.signature=signature;}
+  $('interface').value=c.settings.interface;$('interface').disabled=!['stopped','error'].includes(c.status);
+  renderApps();renderFlows();renderChart();
+}
+function renderApps() {
+  if(!state)return;
+  const query=$('search').value.toLowerCase(),all=usageApps(),sort=$('appSort').value;
+  const apps=all.filter(a=>(a.app+' '+appName(a.app)).toLowerCase().includes(query)||a.services.some(s=>(s.service+' '+s.domain).toLowerCase().includes(query)));
+  const value=a=>sort==='total'?a.total_bytes:currentRates(a.app)[sort+'_rate']||0;
+  apps.sort((a,b)=>value(b)-value(a)||a.app.localeCompare(b.app));
+  $('appCount').textContent=all.length+' apps';
+  $('apps').innerHTML=apps.length?apps.map(a=>{
+    const open=expanded.has(a.app),name=appName(a.app),rates=currentRates(a.app);
+    const caption=a.app==='Unattributed'?'Recorded data with no identified app':name!==a.app?'Process: '+a.app:a.services.length+' service'+(a.services.length===1?'':'s');
+    return `<tr class="${selectedApp===a.app?'selected':''}"><td><div class="app-name"><button data-app="${esc(a.app)}" aria-expanded="${open}" aria-label="${open?'Hide':'Show'} services for ${esc(name)}"><span class="chevron">${open?'⌄':'›'}</span><svg class="avatar" aria-hidden="true"><use href="#pixel-monitor"/></svg><span class="app-text">${esc(name)}<span class="app-caption">${esc(caption)}</span></span></button></div></td><td class="right rate download">${rateText(rates.rx_rate)}</td><td class="right rate upload">${rateText(rates.tx_rate)}</td><td class="right">${fmt(a.rx_bytes)}</td><td class="right">${fmt(a.tx_bytes)}</td><td class="right"><strong>${fmt(a.total_bytes)}</strong></td></tr>`+(open?a.services.map(s=>{
+      const rate=currentRates(a.app,s.service);
+      return `<tr class="service"><td>${esc(s.service)}<span class="domain" title="${esc(s.domain)}">${esc(s.domain)}</span></td><td class="right rate download">${rateText(rate.rx_rate)}</td><td class="right rate upload">${rateText(rate.tx_rate)}</td><td class="right">${fmt(s.rx_bytes)}</td><td class="right">${fmt(s.tx_bytes)}</td><td class="right">${fmt(s.total_bytes)}</td></tr>`;
+    }).join(''):'');
+  }).join(''):`<tr><td colspan="6" class="empty"><strong>${query?'No matching apps':'No data recorded yet'}</strong>${query?'Try another app or website name.':'Start tracking, then browse the web or open an app to see its speeds here.'}</td></tr>`;
+}
+function renderFlows(){const flows=state.capture.flows;$('flowCount').textContent=flows.length+' recent connections';$('flows').innerHTML=flows.length?flows.map(f=>`<tr><td>${esc(appName(f.app))}</td><td>${esc(f.service)}<span class="domain flow-domain" title="${esc(f.domain)}">${esc(f.domain)}</span></td><td>${esc(f.protocol)} · ${esc(f.port||'—')}<span class="domain">${esc(f.interface)}</span></td><td class="right">${fmt(f.rx_bytes)}</td><td class="right">${fmt(f.tx_bytes)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty"><strong>No recent connections</strong>New traffic will appear here while capture is running.</td></tr>';}
+function renderChart(){const now=Date.now();samples=samples.filter(s=>now-s.time<=60000);const max=Math.max(1024,...samples.flatMap(s=>[s.rx,s.tx]));const path=key=>samples.map((s,i)=>`${i?'L':'M'}${Math.max(0,1000*(1-(now-s.time)/60000)).toFixed(1)},${(145-135*s[key]/max).toFixed(1)}`).join(' ');$('rxLine').setAttribute('d',path('rx'));$('txLine').setAttribute('d',path('tx'));$('rxArea').setAttribute('d',samples.length?path('rx')+` L1000,145 L${Math.max(0,1000*(1-(now-samples[0].time)/60000)).toFixed(1)},145 Z`:'');$('chartEmpty').hidden=samples.some(s=>s.rx>0||s.tx>0);$('chartEmpty').textContent=state?.capture.status==='capturing'?'Listening for traffic…':'Capture is paused';$('chartScale').textContent=fmt(max)+'/s scale';}
+async function loadHistory(){try{const {rows}=await api('/api/history?days=30');lastHistory=Date.now();$('historyRows').innerHTML=rows.length?rows.map(r=>`<tr><td>${esc(r.period)}</td><td>${esc(appName(r.top_app))}</td><td class="right">${fmt(r.rx_bytes)}</td><td class="right">${fmt(r.tx_bytes)}</td><td class="right">${fmt(r.total_bytes)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty"><strong>Your history starts here</strong>Usage is saved automatically while capture is running.</td></tr>';const byDate=new Map(rows.map(r=>[r.period,r.total_bytes]));const dates=Array.from({length:30},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(29-i));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;});const max=Math.max(1,...byDate.values());$('historyChart').innerHTML=dates.map(d=>`<div class="history-bar" style="height:${100*(byDate.get(d)||0)/max}%" title="${d}: ${fmt(byDate.get(d)||0)}"></div>`).join('');$('historyStart').textContent=dates[0];}catch(e){toast(e.message);}}
+async function loadRules(){try{const {rules}=await api('/api/rules');$('rules').innerHTML=rules.length?rules.map(r=>`<div class="rule"><div><strong>${esc(r.service)}</strong><span class="domain">${esc(r.domain)}</span></div><button class="quiet small" data-remove="${esc(r.domain)}" aria-label="Remove rule for ${esc(r.domain)}">Remove</button></div>`).join(''):'<p class="note">No custom rules yet. Built-in names for common services are already included.</p>';}catch(e){toast(e.message);}}
+async function poll(){if(polling)return;polling=true;const period=$('period').value;try{const next=await api('/api/state?period='+period);if(period!==$('period').value)return;state=next;if(state.capture.rates_available)samples.push({time:Date.now(),rx:state.capture.rx_rate,tx:state.capture.tx_rate});render();if(activeTab==='history'&&Date.now()-lastHistory>5000)await loadHistory();}catch(e){showNotice('Connection interrupted','Live values are unavailable. '+e.message);$('status').lastElementChild.textContent='Disconnected';$('speed').textContent='—';$('uploadSpeed').textContent='—';$('speedStatus').textContent='Live speeds unavailable: connection lost.';if(state){state.capture.rates_available=false;renderApps();}}finally{polling=false;}}
+document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{activeTab=button.dataset.tab;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===button));document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==activeTab);if(activeTab==='history')loadHistory();if(activeTab==='settings')loadRules();}));
+$('apps').addEventListener('click',e=>{const b=e.target.closest('[data-app]');if(!b)return;const name=b.dataset.app;selectedApp=name;expanded.has(name)?expanded.delete(name):expanded.add(name);renderApps();});
+$('search').addEventListener('input',renderApps);$('appSort').addEventListener('change',renderApps);$('period').addEventListener('change',poll);$('refreshHistory').addEventListener('click',loadHistory);
+$('captureButton').addEventListener('click',async()=>{if(!state||actionPending)return;actionPending=true;render();try{const running=['capturing','authorizing'].includes(state.capture.status);await api('/api/capture/'+(running?'stop':'start'),{});await poll();}catch(e){toast(e.message);}finally{actionPending=false;render();}});
+for(const [id,action] of [['windowMinimize','minimize'],['windowMaximize','maximize'],['windowHide','hide']]) {
+  $(id).addEventListener('click',async()=>{try{await api('/api/app/'+action,{});}catch(e){toast(e.message);}});
+}
+document.querySelectorAll('[data-trigger]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.app-menu').forEach(menu=>menu.open=false);$(button.dataset.trigger).click();}));
+document.querySelectorAll('[data-tab-target]').forEach(button=>button.addEventListener('click',()=>{document.querySelector(`[data-tab="${button.dataset.tabTarget}"]`).click();document.querySelectorAll('.app-menu').forEach(menu=>menu.open=false);}));
+$('showChart').addEventListener('click',()=>{document.querySelector('[data-tab="overview"]').click();const chart=document.querySelector('.chart-disclosure');chart.open=true;chart.scrollIntoView({block:'nearest'});$('viewMenu').open=false;});
+document.querySelectorAll('.app-menu').forEach(menu=>menu.addEventListener('toggle',()=>{if(menu.open)document.querySelectorAll('.app-menu').forEach(other=>{if(other!==menu)other.open=false;});}));
+document.addEventListener('click',event=>{if(!event.target.closest('.app-menu'))document.querySelectorAll('.app-menu').forEach(menu=>menu.open=false);});
+document.addEventListener('keydown',event=>{
+  const panel=event.target.closest?.('.menu-panel');
+  if(panel && ['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
+    event.preventDefault();
+    const items=[...panel.querySelectorAll('button:not(:disabled)')];
+    const current=items.indexOf(document.activeElement);
+    const next=event.key==='Home'?0:event.key==='End'?items.length-1:(current+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
+    items[next]?.focus();return;
+  }
+  if(event.key==='F1'){event.preventDefault();$('helpDialog').showModal();return;}
+  if(event.key==='F10'){event.preventDefault();$('appMenu').open=!$('appMenu').open;if($('appMenu').open)$('appMenu').querySelector('button').focus();return;}
+  if(event.ctrlKey && event.key==='Tab') {
+    event.preventDefault();const tabs=[...document.querySelectorAll('[data-tab]')];
+    const current=tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
+    const next=(current+(event.shiftKey?-1:1)+tabs.length)%tabs.length;
+    tabs[next].click();tabs[next].focus();return;
+  }
+  if(event.key==='Escape')document.querySelectorAll('.app-menu').forEach(menu=>menu.open=false);
+  if(event.altKey && ['f','v','t','h'].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    const key=event.key.toLowerCase();
+    if(key==='f'||key==='v'){const menu=$(key==='f'?'appMenu':'viewMenu');menu.open=!menu.open;if(menu.open)menu.querySelector('button')?.focus();}
+    else if(key==='t')document.querySelector('[data-tab="settings"]').click();
+    else $('helpDialog').showModal();
+  }
+});
+$('helpButton').addEventListener('click',()=>$('helpDialog').showModal());
+$('closeHelp').addEventListener('click',()=>$('helpDialog').close());
+$('backgroundButton').addEventListener('click',async()=>{try{await api('/api/app/background',{});$('appMenu').open=false;}catch(e){toast(e.message);}});
+$('quitButton').addEventListener('click',async()=>{try{await api('/api/app/quit',{});$('appMenu').open=false;}catch(e){toast(e.message);}});
+$('startInBackground').addEventListener('change',async()=>{try{await api('/api/settings',{start_in_background:$('startInBackground').checked});toast('Launch preference saved');}catch(e){$('startInBackground').checked=!$('startInBackground').checked;toast(e.message);}});
+$('theme').addEventListener('change',async()=>{const theme=$('theme').value;applyTheme(theme);try{await api('/api/settings',{theme});}catch(e){toast(e.message);}});
+$('interface').addEventListener('change',async()=>{try{await api('/api/settings',{interface:$('interface').value});await poll();toast('Interface saved');}catch(e){toast(e.message);}});
+$('ruleForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/rules',{domain:$('ruleDomain').value,service:$('ruleName').value});e.target.reset();await loadRules();toast('Rule saved');}catch(error){toast(error.message);}});
+$('rules').addEventListener('click',async e=>{const b=e.target.closest('[data-remove]');if(!b)return;try{await api('/api/rules',{domain:b.dataset.remove,delete:true});await loadRules();toast('Rule removed');}catch(error){toast(error.message);}});
+$('exportButton').addEventListener('click',()=>{if(!state)return;const cell=v=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};const rows=[['period','application','service','domain','download_bytes','upload_bytes','total_bytes']];state.summary.apps.forEach(a=>a.services.forEach(s=>rows.push([state.summary.period,a.app,s.service,s.domain,s.rx_bytes,s.tx_bytes,s.total_bytes])));const blob=new Blob([rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='netpulse-'+state.summary.period+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+poll();setInterval(poll,1000);
+</script>
+</body></html>
